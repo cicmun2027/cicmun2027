@@ -26,7 +26,7 @@ const COMMITTEE_CONFIG = {
     0: { name: "Crisis", maxSpots: 2, allowPair: false },
     1: { name: "IPCC", maxSpots: 3, allowPair: false },
     2: { name: "AGH", maxSpots: Infinity, allowPair: true },
-    3: { name: "ILO", maxSpots: Infinity, allowPair: false },
+    3: { name: "ILO", maxSpots: Infinity, allowPair: true },
     4: { name: "Legal", maxSpots: Infinity, allowPair: false },
     5: { name: "UNICEF", maxSpots: 2, allowPair: true }
 };
