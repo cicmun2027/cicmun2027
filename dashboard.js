@@ -182,13 +182,16 @@ addObservadorButton.addEventListener('click', function () {
 });
 
 facultyDelete.addEventListener('click', async function () {
+    if (typeof editFaculty.index !== 'number') return;
+
     loadingDiv.classList.remove("hidden");
     let index = editFaculty.index;
     const shownFaculties = Array.from(facultyGrid.children);
     shownFaculties.splice(0, 2);
-    shownFaculties[((index) * 2)].remove();
-    shownFaculties[((index) * 2) + 1].remove();
+    if (shownFaculties[index * 2]) shownFaculties[index * 2].remove();
+    if (shownFaculties[(index * 2) + 1]) shownFaculties[(index * 2) + 1].remove();
     accountNow.faculties.splice(index, 1);
+
     await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -198,6 +201,12 @@ facultyDelete.addEventListener('click', async function () {
             facultyList: accountNow.faculties
         }),
     });
+
+    editFaculty = {};
+    facultyMode = 'add';
+    facultyName.value = '';
+    facultyContact.value = '';
+    facultyFormDiv.classList.add('totalHidden');
     loadingDiv.classList.add("hidden");
     updateFactura();
 });
