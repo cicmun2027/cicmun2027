@@ -617,7 +617,7 @@ facultySaveEdit.addEventListener('click', async function () {
 
     if (digitsOnly.length < 10) {
         errorTitle.innerText = "Número inválido";
-        errorText.innerText = "El número de contacto debe tener al menos 10 dígitos (ej. 0414-1234567 o +58 414 1234567).";
+        errorText.innerText = "El número de contacto debe tener al menos 10 dígitos.";
         alertD.classList.remove("hidden");
         acceptButton.onclick = () => alertD.classList.add("hidden");
         return;
