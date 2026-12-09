@@ -28,7 +28,7 @@ const COMMITTEE_CONFIG = {
     2: { name: "AGH", maxSpots: Infinity, allowPair: true },
     3: { name: "ILO", maxSpots: Infinity, allowPair: true },
     4: { name: "Legal", maxSpots: Infinity, allowPair: false },
-    5: { name: "UNICEF", maxSpots: 2, allowPair: true }
+    5: { name: "UNICEF", maxSpots: 4, allowPair: true }
 };
 
 if (!checkSession || actualTime > checkSession.expiration) {
