@@ -661,15 +661,34 @@ facultySaveEdit.addEventListener('click', async function () {
     accountNow.faculties.push(faculty);
     const newIndex = accountNow.faculties.length - 1;
 
-    await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-            action: "updateFaculties",
-            token: checkSession.token,
-            facultyList: accountNow.faculties
-        }),
-    });
+    const payload = {
+        action: "updateFaculties",
+        token: checkSession?.token,
+        facultyList: accountNow.faculties
+    };
+
+    console.log("1. Payload enviado a updateFaculties:", JSON.stringify(payload, null, 2));
+
+    try {
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+        });
+
+        console.log("2. Status HTTP:", response.status, response.statusText);
+        const rawText = await response.text();
+        console.log("3. Respuesta cruda del Apps Script:", rawText);
+
+        try {
+            const parsed = JSON.parse(rawText);
+            console.log("4. JSON parseado del servidor:", parsed);
+        } catch (e) {
+            console.warn("4. La respuesta no es JSON válido (posible error HTML de Google Apps Script).");
+        }
+    } catch (networkError) {
+        console.error("Error de red en fetch updateFaculties:", networkError);
+    }
 
     const nameEl = document.createElement('div');
     const contactEl = document.createElement('div');
@@ -699,8 +718,7 @@ facultySaveEdit.addEventListener('click', async function () {
     facultyFormDiv.classList.add('totalHidden');
     loadingDiv.classList.add("hidden");
     updateFactura();
-});
-observadorSaveEdit.addEventListener('click', async function () {
+});observadorSaveEdit.addEventListener('click', async function () {
     const nameVal = observadorName.value.trim();
 
     if (nameVal === "") {
