@@ -212,12 +212,15 @@ facultyDelete.addEventListener('click', async function () {
 });
 
 observadorDelete.addEventListener('click', async function () {
+    if (typeof editObservador.index !== 'number') return;
+
     loadingDiv.classList.remove("hidden");
     let index = editObservador.index;
     const shownObservadores = Array.from(observadorGrid.children);
     shownObservadores.splice(0, 1);
-    shownObservadores[index].remove();
+    if (shownObservadores[index]) shownObservadores[index].remove();
     accountNow.observadores.splice(index, 1);
+
     await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -227,6 +230,11 @@ observadorDelete.addEventListener('click', async function () {
             observadorList: accountNow.observadores
         }),
     });
+
+    editObservador = {};
+    observadorMode = 'add';
+    observadorName.value = '';
+    observadorFormDiv.classList.add('totalHidden');
     loadingDiv.classList.add("hidden");
     updateFactura();
 });
@@ -496,17 +504,18 @@ async function updateSheet() {
     let comInt = parseInt(chosenCom);
     if (swap) {
         let [n1, r1, n2, r2] = swapParam;
-        let [name1, rank1, name2, rank2] = swapDelegates(n1, r1, n2, r2);
+        const updatedN1 = getCombinedDelegateName('edit') || n1;
+        let [name1, rank1, name2, rank2] = swapDelegates(updatedN1, r1, n2, r2);
 
         let newDelegate1 = { name: name1, cargo: rank1 };
         let newDelegate2 = { name: name2, cargo: rank2 };
 
-        let index1 = accountNow.com[comInt].findIndex(item => item.name.includes(name1));
-        accountNow.com[chosenCom][index1].name = "";
+        let index1 = accountNow.com[comInt].findIndex(item => item.name === n1 && item.cargo === r1);
+        if (index1 !== -1) accountNow.com[chosenCom][index1].name = "";
         accountNow.com[chosenCom].push(newDelegate1);
 
-        let index2 = accountNow.com[comInt].findIndex(item => item.name.includes(name2));
-        accountNow.com[chosenCom][index2].name = "";
+        let index2 = accountNow.com[comInt].findIndex(item => item.name === n2 && item.cargo === r2);
+        if (index2 !== -1) accountNow.com[chosenCom][index2].name = "";
         accountNow.com[chosenCom].push(newDelegate2);
 
         editDelegateDiv.classList.add('totalHidden');
@@ -528,7 +537,8 @@ async function updateSheet() {
         loadingDiv.classList.add("hidden");
         swap = false;
         swapParam = [];
-    } else {
+    }
+    else {
         if (!borrar) {
             const combinedName = getCombinedDelegateName(mode);
             const newDelegate = {
@@ -691,48 +701,60 @@ facultySaveEdit.addEventListener('click', async function () {
     updateFactura();
 });
 observadorSaveEdit.addEventListener('click', async function () {
-    let index = editObservador.index;
-    let observador = {
-        name: editObservador.name
-    };
-    editObservador = {};
-    if (observadorName.value == "") {
-        return 0;
-    } else {
-        loadingDiv.classList.remove("hidden");
-        observador.name = observadorName.value;
-        if (observadorMode == 'edit') {
-            const shownObservadores = Array.from(observadorGrid.children);
-            shownObservadores.splice(0, 1);
-            shownObservadores[index].remove();
-            accountNow.observadores.splice(index, 1);
-        }
-        accountNow.observadores.push(observador.name);
-        await fetch(API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-                action: "updateObservadores",
-                token: checkSession.token,
-                observadorList: accountNow.observadores
-            }),
-        });
-        const name = document.createElement('div');
-        name.classList.add('clickable');
-        name.innerText = observador.name;
-        observadorGrid.appendChild(name);
-        name.addEventListener('click', function () {
-            editObservador = {
-                name: observador.name,
-                index: index
-            };
-            observadorName.value = editObservador.name;
-            observadorDelete.classList.remove('totalHidden');
-            observadorFormDiv.classList.remove('totalHidden');
-            observadorMode = 'edit';
-        });
-        loadingDiv.classList.add("hidden");
+    const nameVal = observadorName.value.trim();
+
+    if (nameVal === "") {
+        errorTitle.innerText = "Campo incompleto";
+        errorText.innerText = "Por favor ingresa el nombre del observador.";
+        alertD.classList.remove("hidden");
+        acceptButton.onclick = () => alertD.classList.add("hidden");
+        return;
     }
+
+    loadingDiv.classList.remove("hidden");
+
+    if (observadorMode === 'edit' && typeof editObservador.index === 'number') {
+        const index = editObservador.index;
+        const shownObservadores = Array.from(observadorGrid.children);
+        shownObservadores.splice(0, 1);
+        if (shownObservadores[index]) shownObservadores[index].remove();
+        accountNow.observadores.splice(index, 1);
+    }
+
+    accountNow.observadores.push(nameVal);
+    const newIndex = accountNow.observadores.length - 1;
+
+    await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+            action: "updateObservadores",
+            token: checkSession.token,
+            observadorList: accountNow.observadores
+        }),
+    });
+
+    const nameEl = document.createElement('div');
+    nameEl.classList.add('clickable');
+    nameEl.innerText = nameVal;
+    observadorGrid.appendChild(nameEl);
+
+    nameEl.addEventListener('click', function () {
+        editObservador = {
+            name: nameVal,
+            index: newIndex
+        };
+        observadorName.value = editObservador.name;
+        observadorDelete.classList.remove('totalHidden');
+        observadorFormDiv.classList.remove('totalHidden');
+        observadorMode = 'edit';
+    });
+
+    editObservador = {};
+    observadorMode = 'add';
+    observadorName.value = '';
+    observadorFormDiv.classList.add('totalHidden');
+    loadingDiv.classList.add("hidden");
     updateFactura();
 });
 
@@ -880,7 +902,7 @@ function updateFactura() {
         );
 
         for (let entry of validDelegates) {
-            const isPair = allowPair && entry.name.includes(" / ");
+            const isPair = allowPair && entry.name.includes("/");
             const multiplier = isPair ? 2 : 1;
 
             const name = document.createElement('p');
@@ -919,5 +941,5 @@ function updateFactura() {
 
     delegateTotalText.innerText = totalPeopleCount;
     mathDelegates.innerText = `${billableSpotsCount} x $${DELEGATE_COST} = $${costoDelegados}`;
-    totalMatricula.innerText = `${totalCuposFacturables} x $${DELEGATE_COST} = $${costoTotal}`;
+    totalMatricula.innerText = `Total (${totalCuposFacturables} participantes): $${costoTotal}`;
 }
