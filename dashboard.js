@@ -197,7 +197,7 @@ facultyDelete.addEventListener('click', async function () {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
             action: "updateFaculties",
-            token: checkSession.token,
+            token: String(checkSession.token),
             facultyList: accountNow.faculties
         }),
     });
@@ -226,7 +226,7 @@ observadorDelete.addEventListener('click', async function () {
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
             action: "updateObservadores",
-            token: checkSession.token,
+            token: String(checkSession.token),
             observadorList: accountNow.observadores
         }),
     });
@@ -288,10 +288,9 @@ function displayComite(id) {
                     index: index
                 };
 
-                // Configurar formulario de edición para pareja o individual
                 editPairContainer.classList.toggle("totalHidden", !allowPair);
-                if (allowPair && x.name.includes(" / ")) {
-                    const [n1, n2] = x.name.split(" / ");
+                if (allowPair && x.name.includes("/")) {
+                    const [n1, n2] = x.name.split("/").map(s => s.trim());
                     editDelegateName.value = n1 || "";
                     editDelegateName2.value = n2 || "";
                     editIsPairCheckbox.checked = true;
@@ -381,117 +380,121 @@ function getCombinedDelegateName(currentMode) {
 }
 
 async function catalogFunction() {
+    gridCargos.innerHTML = '';
+    loadingDiv.classList.remove("hidden");
+    const postResponse = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+            action: "getRanks",
+            sheetId: chosenCom,
+            token: String(checkSession.token)
+        }),
+    });
+    loadingDiv.classList.add("hidden");
+    const data = await postResponse.json();
+
+    for (let x of data.sheets) {
+        let rank = x.rank;
+        let owner = x.owner;
+        let available = x.available;
+
+        const div = document.createElement('div');
+        const p = document.createElement('p');
+        p.innerText = rank;
+        div.appendChild(p);
+        gridCargos.appendChild(div);
+
+        if (!available && !owner) {
+            div.classList.add("owned");
+        } else if (!available && owner) {
+            div.classList.add("yours");
+        }
+
+        if (mode == 'edit') {
+            if (!available && owner) {
+                div.classList.remove('yours');
+                div.classList.add('eligible');
+                let oldRank = editDelegate.cargo;
+                let newRank = rank;
+                if (oldRank == newRank) {
+                    p.innerText = `${rank}\n(Es el mismo cupo del delegado)`;
+                    p.classList.add('italics');
+                    div.classList.remove('eligible');
+                    div.classList.add('unchoosable');
+                }
+            }
+            div.addEventListener("click", () => {
+                const divRank = div.children[0];
+                if (!available && !owner) return;
+                if (divRank.innerText.includes('(Es el mismo cupo del delegado)')) return;
+
+                if (!available && owner) {
+                    let oldRank = editDelegate.cargo;
+                    let oldName = editDelegate.name;
+                    let newRank = p.innerText;
+                    let newName = "";
+                    for (let people of accountNow.com[chosenCom]) {
+                        if (p.innerText == people.cargo) {
+                            newName = people.name;
+                        }
+                    }
+                    swapText.innerText = `Este cargo ya lo tiene "${newName}". ¿Desea que "${newName}" tenga el cargo "${oldRank}" y que "${oldName}" tenga el cargo "${newRank}"?`;
+                    swapAlert.classList.remove('hidden');
+                    const optionArray = Array.from(document.querySelectorAll('.optionButton'));
+                    for (let option of optionArray) {
+                        let dataId = option.value;
+                        option.onclick = () => {
+                            swapAlert.classList.add('hidden');
+                            if (dataId === "true") {
+                                swap = true;
+                                swapParam = [oldName, oldRank, newName, newRank];
+                            }
+                        };
+                    }
+                } else if (!owner && available) {
+                    const cargo = div.innerText;
+                    hasChosenRank = true;
+                    chosenRole = cargo;
+                    chosenRoleText.innerText = `Cargo seleccionado: ${cargo}`;
+                }
+            });
+        } else {
+            div.addEventListener("click", () => {
+                if (!owner && available) {
+                    const cargo = div.innerText;
+                    hasChosenRank = true;
+                    chosenRole = cargo;
+                    chosenRoleText.innerText = `Cargo seleccionado: ${cargo}`;
+                }
+            });
+        }
+    }
+    gridCargosDiv.classList.remove("hidden");
+    chosenDelegate = getCombinedDelegateName(mode);
+    labelText.innerText = `Escoja un cargo para ${chosenDelegate}`;
+}
+
+const fetchCatalogThrottled = throttle(catalogFunction, 4000);
+
+function handleOpenCatalog() {
     const allowPair = COMMITTEE_CONFIG[chosenCom]?.allowPair ?? false;
     const isAddValid = mode === 'add' && newDelegateName.value.trim() !== "" && (!allowPair || !newIsPairCheckbox.checked || newDelegateName2.value.trim() !== "");
     const isEditValid = mode === 'edit' && editDelegateName.value.trim() !== "" && (!allowPair || !editIsPairCheckbox.checked || editDelegateName2.value.trim() !== "");
 
-    if (isAddValid || isEditValid) {
-        gridCargos.innerHTML = '';
-        loadingDiv.classList.remove("hidden");
-        const postResponse = await fetch(API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-                action: "getRanks",
-                sheetId: chosenCom,
-                token: checkSession.token
-            }),
-        });
-        loadingDiv.classList.add("hidden");
-        const data = await postResponse.json();
-
-        for (let x of data.sheets) {
-            let rank = x.rank;
-            let owner = x.owner;
-            let available = x.available;
-
-            const div = document.createElement('div');
-            const p = document.createElement('p');
-            p.innerText = rank;
-            div.appendChild(p);
-            gridCargos.appendChild(div);
-
-            if (!available && !owner) {
-                div.classList.add("owned");
-            } else if (!available && owner) {
-                div.classList.add("yours");
-            }
-
-            if (mode == 'edit') {
-                if (!available && owner) {
-                    div.classList.remove('yours');
-                    div.classList.add('eligible');
-                    let oldRank = editDelegate.cargo;
-                    let newRank = rank;
-                    if (oldRank == newRank) {
-                        p.innerText = `${rank}\n(Es el mismo cupo del delegado)`;
-                        p.classList.add('italics');
-                        div.classList.remove('eligible');
-                        div.classList.add('unchoosable');
-                    }
-                }
-                div.addEventListener("click", () => {
-                    const divRank = div.children[0];
-                    if (!available && !owner) return;
-                    if (divRank.innerText.includes('(Es el mismo cupo del delegado)')) return;
-
-                    if (!available && owner) {
-                        let oldRank = editDelegate.cargo;
-                        let oldName = editDelegate.name;
-                        let newRank = p.innerText;
-                        let newName = "";
-                        for (let people of accountNow.com[chosenCom]) {
-                            if (p.innerText == people.cargo) {
-                                newName = people.name;
-                            }
-                        }
-                        swapText.innerText = `Este cargo ya lo tiene "${newName}". ¿Desea que "${newName}" tenga el cargo "${oldRank}" y que "${oldName}" tenga el cargo "${newRank}"?`;
-                        swapAlert.classList.remove('hidden');
-                        const optionArray = Array.from(document.querySelectorAll('.optionButton'));
-                        for (let option of optionArray) {
-                            let dataId = option.value;
-                            option.onclick = () => {
-                                swapAlert.classList.add('hidden');
-                                if (dataId === "true") {
-                                    swap = true;
-                                    swapParam = [oldName, oldRank, newName, newRank];
-                                }
-                            };
-                        }
-                    } else if (!owner && available) {
-                        const cargo = div.innerText;
-                        hasChosenRank = true;
-                        chosenRole = cargo;
-                        chosenRoleText.innerText = `Cargo seleccionado: ${cargo}`;
-                    }
-                });
-            } else {
-                div.addEventListener("click", () => {
-                    if (!owner && available) {
-                        const cargo = div.innerText;
-                        hasChosenRank = true;
-                        chosenRole = cargo;
-                        chosenRoleText.innerText = `Cargo seleccionado: ${cargo}`;
-                    }
-                });
-            }
-        }
-        gridCargosDiv.classList.remove("hidden");
-        chosenDelegate = getCombinedDelegateName(mode);
-        labelText.innerText = `Escoja un cargo para ${chosenDelegate}`;
-    } else {
-        alertD.classList.remove("hidden");
+    if (!isAddValid && !isEditValid) {
+        errorTitle.innerText = "Faltan datos";
         errorText.innerText = "Debes introducir todos los nombres de los delegados primero!";
-        acceptButton.onclick = function () {
-            alertD.classList.add("hidden");
-        };
+        alertD.classList.remove("hidden");
+        acceptButton.onclick = () => alertD.classList.add("hidden");
+        return;
     }
+
+    fetchCatalogThrottled();
 }
 
-const throttledCatalogFunction = throttle(catalogFunction, 4000);
-
-editCargoCatalogOpenButton.addEventListener('click', throttledCatalogFunction);
-cargoCatalogOpenButton.addEventListener('click', throttledCatalogFunction);
+editCargoCatalogOpenButton.addEventListener('click', handleOpenCatalog);
+cargoCatalogOpenButton.addEventListener('click', handleOpenCatalog);
 
 acceptButtonRole.addEventListener('click', () => {
     gridCargosDiv.classList.add("hidden");
@@ -530,15 +533,14 @@ async function updateSheet() {
                 sheet: {
                     sheetId: chosenCom,
                     newSheet: accountNow.com[chosenCom],
-                    token: checkSession.token
+                    token: String(checkSession.token)
                 }
             }),
         });
         loadingDiv.classList.add("hidden");
         swap = false;
         swapParam = [];
-    }
-    else {
+    } else {
         if (!borrar) {
             const combinedName = getCombinedDelegateName(mode);
             const newDelegate = {
@@ -571,7 +573,7 @@ async function updateSheet() {
                 sheet: {
                     sheetId: chosenCom,
                     newSheet: accountNow.com[chosenCom],
-                    token: checkSession.token
+                    token: String(checkSession.token)
                 }
             }),
         });
@@ -661,33 +663,18 @@ facultySaveEdit.addEventListener('click', async function () {
     accountNow.faculties.push(faculty);
     const newIndex = accountNow.faculties.length - 1;
 
-    const payload = {
-        action: "updateFaculties",
-        token: checkSession?.token,
-        facultyList: accountNow.faculties
-    };
-
-    console.log("1. Payload enviado a updateFaculties:", JSON.stringify(payload, null, 2));
-
     try {
-        const response = await fetch(API_URL, {
+        await fetch(API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({
+                action: "updateFaculties",
+                token: String(checkSession.token),
+                facultyList: accountNow.faculties
+            }),
         });
-
-        console.log("2. Status HTTP:", response.status, response.statusText);
-        const rawText = await response.text();
-        console.log("3. Respuesta cruda del Apps Script:", rawText);
-
-        try {
-            const parsed = JSON.parse(rawText);
-            console.log("4. JSON parseado del servidor:", parsed);
-        } catch (e) {
-            console.warn("4. La respuesta no es JSON válido (posible error HTML de Google Apps Script).");
-        }
-    } catch (networkError) {
-        console.error("Error de red en fetch updateFaculties:", networkError);
+    } catch (err) {
+        console.error("Error guardando faculties:", err);
     }
 
     const nameEl = document.createElement('div');
@@ -718,7 +705,9 @@ facultySaveEdit.addEventListener('click', async function () {
     facultyFormDiv.classList.add('totalHidden');
     loadingDiv.classList.add("hidden");
     updateFactura();
-});observadorSaveEdit.addEventListener('click', async function () {
+});
+
+observadorSaveEdit.addEventListener('click', async function () {
     const nameVal = observadorName.value.trim();
 
     if (nameVal === "") {
@@ -742,15 +731,19 @@ facultySaveEdit.addEventListener('click', async function () {
     accountNow.observadores.push(nameVal);
     const newIndex = accountNow.observadores.length - 1;
 
-    await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-            action: "updateObservadores",
-            token: checkSession.token,
-            observadorList: accountNow.observadores
-        }),
-    });
+    try {
+        await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                action: "updateObservadores",
+                token: String(checkSession.token),
+                observadorList: accountNow.observadores
+            }),
+        });
+    } catch (err) {
+        console.error("Error guardando observadores:", err);
+    }
 
     const nameEl = document.createElement('div');
     nameEl.classList.add('clickable');
@@ -777,13 +770,15 @@ facultySaveEdit.addEventListener('click', async function () {
 });
 
 document.addEventListener('DOMContentLoaded', async function () {
+    if (!checkSession || Date.now() > checkSession.expiration) return;
+
     loadingDiv.classList.remove("hidden");
     const postResponse = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
             action: "getAccount",
-            emailToken: checkSession.token
+            emailToken: String(checkSession.token)
         }),
     });
     loadingDiv.classList.add("hidden");
@@ -800,10 +795,11 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     accountNow.account = data.account;
     accountNow.com = data.com;
-    accountNow.observadores = data.observadores;
-    accountNow.faculties = data.faculties;
+    accountNow.observadores = data.observadores || [];
+    accountNow.faculties = data.faculties || [];
 
     for (let [index, observador] of accountNow.observadores.entries()) {
+        if (!observador || String(observador).trim() === "") continue;
         const name = document.createElement('div');
         name.classList.add('clickable');
         name.innerText = observador;
@@ -821,6 +817,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     for (let [index, faculty] of accountNow.faculties.entries()) {
+        if (!faculty || !faculty.name || String(faculty.name).trim() === "") continue;
         const name = document.createElement('div');
         const contact = document.createElement('div');
         name.classList.add('clickable');
@@ -901,9 +898,9 @@ function updateFactura() {
     mathObservadores.innerText = `${obsQ} x $${OBSERVER_COST} = $${obsQ * OBSERVER_COST}`;
     mathFaculties.innerText = `${facQ} x $${FACULTY_COST} = $${facQ * FACULTY_COST}`;
 
-    // 3. Procesar Delegados por Comité (cobrando x2 solo si va en pareja en AGH/UNICEF)
-    let totalPeopleCount = 0;     // Cantidad total de personas físicas inscritas
-    let billableSpotsCount = 0;   // Cantidad total de cupos facturables
+    // 3. Procesar Delegados por Comité (cobrando x2 solo si va en pareja en AGH/ILO/UNICEF)
+    let totalPeopleCount = 0;
+    let billableSpotsCount = 0;
     const counterList = Array.from(document.querySelectorAll('.delegateCounter'));
 
     for (let div of delegateFacturaDivs) {
