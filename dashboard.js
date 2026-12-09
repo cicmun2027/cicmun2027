@@ -24,10 +24,10 @@ function throttle(func, delay) {
 
 const COMMITTEE_CONFIG = {
     0: { name: "Crisis", maxSpots: 2, allowPair: false },
-    1: { name: "IPCC",   maxSpots: 3, allowPair: false },
-    2: { name: "AGH",    maxSpots: Infinity, allowPair: true },
-    3: { name: "ILO",    maxSpots: Infinity, allowPair: false },
-    4: { name: "Legal",  maxSpots: Infinity, allowPair: false },
+    1: { name: "IPCC", maxSpots: 3, allowPair: false },
+    2: { name: "AGH", maxSpots: Infinity, allowPair: true },
+    3: { name: "ILO", maxSpots: Infinity, allowPair: false },
+    4: { name: "Legal", maxSpots: Infinity, allowPair: false },
     5: { name: "UNICEF", maxSpots: 2, allowPair: true }
 };
 
@@ -603,59 +603,84 @@ for (let img of dropDownButtonList) {
 const accountNow = {};
 
 facultySaveEdit.addEventListener('click', async function () {
-    let index = editFaculty.index;
-    let faculty = {
-        name: editFaculty.name,
-        contact: editFaculty.contact
-    };
-    editFaculty = {};
-    if (facultyName.value == "" || facultyContact.value == "" || facultyContact.value.length < 12) {
-        return 0;
-    } else {
-        loadingDiv.classList.remove("hidden");
-        faculty.name = facultyName.value;
-        faculty.contact = facultyContact.value;
-        if (facultyMode == 'edit') {
-            const shownFaculties = Array.from(facultyGrid.children);
-            shownFaculties.splice(0, 2);
-            shownFaculties[((index) * 2)].remove();
-            shownFaculties[((index) * 2) + 1].remove();
-            accountNow.faculties.splice(index, 1);
-        }
-        accountNow.faculties.push(faculty);
-        await fetch(API_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-                action: "updateFaculties",
-                token: checkSession.token,
-                facultyList: accountNow.faculties
-            }),
-        });
-        const name = document.createElement('div');
-        const contact = document.createElement('div');
-        name.classList.add('clickable');
-        name.innerText = faculty.name;
-        contact.innerText = faculty.contact;
-        facultyGrid.appendChild(name);
-        facultyGrid.appendChild(contact);
-        name.addEventListener('click', function () {
-            editFaculty = {
-                name: faculty.name,
-                contact: faculty.contact,
-                index: index
-            };
-            facultyName.value = editFaculty.name;
-            facultyContact.value = editFaculty.contact;
-            facultyDelete.classList.remove('totalHidden');
-            facultyFormDiv.classList.remove('totalHidden');
-            facultyMode = 'edit';
-        });
-        loadingDiv.classList.add("hidden");
+    const nameVal = facultyName.value.trim();
+    const contactVal = facultyContact.value.trim();
+    const digitsOnly = contactVal.replace(/\D/g, '');
+
+    if (nameVal === "" || contactVal === "") {
+        errorTitle.innerText = "Campos incompletos";
+        errorText.innerText = "Por favor ingresa el nombre y el número de contacto del Faculty.";
+        alertD.classList.remove("hidden");
+        acceptButton.onclick = () => alertD.classList.add("hidden");
+        return;
     }
+
+    if (digitsOnly.length < 10) {
+        errorTitle.innerText = "Número inválido";
+        errorText.innerText = "El número de contacto debe tener al menos 10 dígitos (ej. 0414-1234567 o +58 414 1234567).";
+        alertD.classList.remove("hidden");
+        acceptButton.onclick = () => alertD.classList.add("hidden");
+        return;
+    }
+
+    loadingDiv.classList.remove("hidden");
+
+    const faculty = {
+        name: nameVal,
+        contact: contactVal
+    };
+
+    if (facultyMode === 'edit' && typeof editFaculty.index === 'number') {
+        const index = editFaculty.index;
+        const shownFaculties = Array.from(facultyGrid.children);
+        shownFaculties.splice(0, 2);
+        if (shownFaculties[index * 2]) shownFaculties[index * 2].remove();
+        if (shownFaculties[(index * 2) + 1]) shownFaculties[(index * 2) + 1].remove();
+        accountNow.faculties.splice(index, 1);
+    }
+
+    accountNow.faculties.push(faculty);
+    const newIndex = accountNow.faculties.length - 1;
+
+    await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+            action: "updateFaculties",
+            token: checkSession.token,
+            facultyList: accountNow.faculties
+        }),
+    });
+
+    const nameEl = document.createElement('div');
+    const contactEl = document.createElement('div');
+    nameEl.classList.add('clickable');
+    nameEl.innerText = faculty.name;
+    contactEl.innerText = faculty.contact;
+    facultyGrid.appendChild(nameEl);
+    facultyGrid.appendChild(contactEl);
+
+    nameEl.addEventListener('click', function () {
+        editFaculty = {
+            name: faculty.name,
+            contact: faculty.contact,
+            index: newIndex
+        };
+        facultyName.value = editFaculty.name;
+        facultyContact.value = editFaculty.contact;
+        facultyDelete.classList.remove('totalHidden');
+        facultyFormDiv.classList.remove('totalHidden');
+        facultyMode = 'edit';
+    });
+
+    editFaculty = {};
+    facultyMode = 'add';
+    facultyName.value = '';
+    facultyContact.value = '';
+    facultyFormDiv.classList.add('totalHidden');
+    loadingDiv.classList.add("hidden");
     updateFactura();
 });
-
 observadorSaveEdit.addEventListener('click', async function () {
     let index = editObservador.index;
     let observador = {
@@ -777,7 +802,7 @@ function updateFactura() {
     }
 
     const delegateFacturaDivs = Array.from(document.querySelectorAll('.facturaDelegateList'));
-    
+
     const obsDiv = delegateFacturaDivs.pop();
     const facDiv = delegateFacturaDivs.pop();
 
